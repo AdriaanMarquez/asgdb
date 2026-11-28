@@ -175,3 +175,348 @@ BEGIN
     WHERE id_desarrollador = p_id_desarrollador;
 END $$
 DELIMITER ;
+
+-- ============================================================================
+-- BLOQUE 3: INSTRUCCIONES CONDICIONALES IF Y CASE (Ejercicios 12 - 17)
+-- ============================================================================
+
+-- Ejercicio 12: Recibir un mes (1-12) y devolver el trimestre correspondiente.
+DROP PROCEDURE IF EXISTS obtenerTrimestre;
+DELIMITER $$
+CREATE PROCEDURE obtenerTrimestre(
+    IN p_mes INT,
+    OUT p_trimestre VARCHAR(30)
+)
+BEGIN
+    IF p_mes BETWEEN 1 AND 3 THEN
+        SET p_trimestre = 'Primer trimestre';
+    ELSEIF p_mes BETWEEN 4 AND 6 THEN
+        SET p_trimestre = 'Segundo trimestre';
+    ELSEIF p_mes BETWEEN 7 AND 9 THEN
+        SET p_trimestre = 'Tercer trimestre';
+    ELSEIF p_mes BETWEEN 10 AND 12 THEN
+        SET p_trimestre = 'Cuarto trimestre';
+    ELSE
+        SET p_trimestre = 'Mes no válido';
+    END IF;
+END $$
+DELIMITER ;
+
+-- Ejercicio 13: Recibir desarrollador y plataforma, y devolver un texto con el
+-- número de juegos realizados o 'No ha desarrollado ninguno'.
+DROP PROCEDURE IF EXISTS contarJuegosDesarrolladorPlataforma;
+DELIMITER $$
+CREATE PROCEDURE contarJuegosDesarrolladorPlataforma(
+    IN p_nombre_desarrollador VARCHAR(100),
+    IN p_nombre_plataforma VARCHAR(50),
+    OUT p_mensaje VARCHAR(150)
+)
+BEGIN
+    DECLARE v_num_juegos INT DEFAULT 0;
+
+    SELECT COUNT(DISTINCT dj.id_juego) INTO v_num_juegos
+    FROM desarrollador d
+    INNER JOIN desarrollador_juego dj ON d.id_desarrollador = dj.id_desarrollador
+    INNER JOIN plataforma_juego pj ON dj.id_des_juego = pj.id_desarrollador_juego
+    INNER JOIN plataforma p ON pj.id_plataforma = p.id_plataforma
+    WHERE d.nombre_desarrollador = p_nombre_desarrollador
+      AND p.nombre_plataforma = p_nombre_plataforma;
+
+    IF v_num_juegos = 0 THEN
+        SET p_mensaje = 'No ha desarrollado ninguno';
+    ELSE
+        SET p_mensaje = CONCAT('Ha desarrollado ', v_num_juegos, ' juego(s)');
+    END IF;
+END $$
+DELIMITER ;
+
+-- Ejercicio 14 (Forma 1 - con IF): Edad recomendada según el género del juego.
+DROP PROCEDURE IF EXISTS obtenerEdadRecomendadaIf;
+DELIMITER $$
+CREATE PROCEDURE obtenerEdadRecomendadaIf(
+    IN p_nombre_juego VARCHAR(200),
+    OUT p_edad_recomendada INT
+)
+BEGIN
+    DECLARE v_genero VARCHAR(50);
+
+    SELECT g.nombre_genero INTO v_genero
+    FROM juego j
+    INNER JOIN genero g ON j.id_genero = g.id_genero
+    WHERE j.nombre_juego = p_nombre_juego
+    LIMIT 1;
+
+    IF v_genero = 'Estrategia' THEN
+        SET p_edad_recomendada = 7;
+    ELSEIF v_genero = 'MOBA' THEN
+        SET p_edad_recomendada = 13;
+    ELSEIF v_genero = 'ARPG' THEN
+        SET p_edad_recomendada = 16;
+    ELSEIF v_genero = 'Mundo abierto' THEN
+        SET p_edad_recomendada = 18;
+    ELSE
+        SET p_edad_recomendada = NULL;
+    END IF;
+END $$
+DELIMITER ;
+
+-- Ejercicio 14 (Forma 2 - con CASE / SWITCH): Edad recomendada según género.
+DROP PROCEDURE IF EXISTS obtenerEdadRecomendadaCase;
+DELIMITER $$
+CREATE PROCEDURE obtenerEdadRecomendadaCase(
+    IN p_nombre_juego VARCHAR(200),
+    OUT p_edad_recomendada INT
+)
+BEGIN
+    DECLARE v_genero VARCHAR(50);
+
+    SELECT g.nombre_genero INTO v_genero
+    FROM juego j
+    INNER JOIN genero g ON j.id_genero = g.id_genero
+    WHERE j.nombre_juego = p_nombre_juego
+    LIMIT 1;
+
+    CASE v_genero
+        WHEN 'Estrategia' THEN SET p_edad_recomendada = 7;
+        WHEN 'MOBA' THEN SET p_edad_recomendada = 13;
+        WHEN 'ARPG' THEN SET p_edad_recomendada = 16;
+        WHEN 'Mundo abierto' THEN SET p_edad_recomendada = 18;
+        ELSE SET p_edad_recomendada = NULL;
+    END CASE;
+END $$
+DELIMITER ;
+
+-- Ejercicio 15: Número de juegos desarrollados para una plataforma hasta un año.
+DROP PROCEDURE IF EXISTS contarJuegosPlataformaHastaAnio;
+DELIMITER $$
+CREATE PROCEDURE contarJuegosPlataformaHastaAnio(
+    IN p_nombre_plataforma VARCHAR(50),
+    IN p_anio INT,
+    OUT p_resultado VARCHAR(150)
+)
+BEGIN
+    DECLARE v_num_juegos INT DEFAULT 0;
+
+    SELECT COUNT(DISTINCT dj.id_juego) INTO v_num_juegos
+    FROM desarrollador_juego dj
+    INNER JOIN plataforma_juego pj ON dj.id_des_juego = pj.id_desarrollador_juego
+    INNER JOIN plataforma p ON pj.id_plataforma = p.id_plataforma
+    WHERE p.nombre_plataforma = p_nombre_plataforma
+      AND pj.anio_lanzamiento <= p_anio;
+
+    IF v_num_juegos = 0 THEN
+        SET p_resultado = CONCAT('No hay juegos para la plataforma ', p_nombre_plataforma, ' antes del año ', p_anio);
+    ELSE
+        SET p_resultado = CAST(v_num_juegos AS CHAR);
+    END IF;
+END $$
+DELIMITER ;
+
+-- Ejercicio 16 (Forma 1 - con IF): Clasificar juego según plataformas ('Pocas', 'Algunas', 'Muchas').
+DROP PROCEDURE IF EXISTS clasificarPlataformasJuegoIf;
+DELIMITER $$
+CREATE PROCEDURE clasificarPlataformasJuegoIf(
+    IN p_nombre_juego VARCHAR(200),
+    OUT p_mensaje VARCHAR(20)
+)
+BEGIN
+    DECLARE v_num_plataformas INT DEFAULT 0;
+
+    SELECT COUNT(DISTINCT pj.id_plataforma) INTO v_num_plataformas
+    FROM juego j
+    INNER JOIN desarrollador_juego dj ON j.id_juego = dj.id_juego
+    INNER JOIN plataforma_juego pj ON dj.id_des_juego = pj.id_desarrollador_juego
+    WHERE j.nombre_juego = p_nombre_juego;
+
+    IF v_num_plataformas <= 1 THEN
+        SET p_mensaje = 'Pocas';
+    ELSEIF v_num_plataformas = 2 THEN
+        SET p_mensaje = 'Algunas';
+    ELSE
+        SET p_mensaje = 'Muchas';
+    END IF;
+END $$
+DELIMITER ;
+
+-- Ejercicio 16 (Forma 2 - con CASE / SWITCH): Clasificar juego según plataformas.
+DROP PROCEDURE IF EXISTS clasificarPlataformasJuegoCase;
+DELIMITER $$
+CREATE PROCEDURE clasificarPlataformasJuegoCase(
+    IN p_nombre_juego VARCHAR(200),
+    OUT p_mensaje VARCHAR(20)
+)
+BEGIN
+    DECLARE v_num_plataformas INT DEFAULT 0;
+
+    SELECT COUNT(DISTINCT pj.id_plataforma) INTO v_num_plataformas
+    FROM juego j
+    INNER JOIN desarrollador_juego dj ON j.id_juego = dj.id_juego
+    INNER JOIN plataforma_juego pj ON dj.id_des_juego = pj.id_desarrollador_juego
+    WHERE j.nombre_juego = p_nombre_juego;
+
+    CASE
+        WHEN v_num_plataformas <= 1 THEN SET p_mensaje = 'Pocas';
+        WHEN v_num_plataformas = 2 THEN SET p_mensaje = 'Algunas';
+        ELSE SET p_mensaje = 'Muchas';
+    END CASE;
+END $$
+DELIMITER ;
+
+-- Ejercicio 17: Añadir campo 'edad_recomendada' y actualizar según género.
+ALTER TABLE juego ADD COLUMN edad_recomendada INT;
+
+DROP PROCEDURE IF EXISTS actualizarEdadRecomendada;
+DELIMITER $$
+CREATE PROCEDURE actualizarEdadRecomendada(IN p_nombre_juego VARCHAR(200))
+BEGIN
+    DECLARE v_genero VARCHAR(50);
+    DECLARE v_edad INT;
+
+    SELECT g.nombre_genero INTO v_genero
+    FROM juego j
+    INNER JOIN genero g ON j.id_genero = g.id_genero
+    WHERE j.nombre_juego = p_nombre_juego
+    LIMIT 1;
+
+    IF v_genero = 'Estrategia' THEN
+        SET v_edad = 7;
+    ELSEIF v_genero = 'MOBA' THEN
+        SET v_edad = 13;
+    ELSEIF v_genero = 'ARPG' THEN
+        SET v_edad = 16;
+    ELSEIF v_genero = 'Mundo abierto' THEN
+        SET v_edad = 18;
+    ELSE
+        SET v_edad = NULL;
+    END IF;
+
+    UPDATE juego
+    SET edad_recomendada = v_edad
+    WHERE nombre_juego = p_nombre_juego;
+END $$
+DELIMITER ;
+
+
+-- ============================================================================
+-- BLOQUE 4: FUNCIONES DE CONTROL DE FLUJO (Ejercicios 18 - 24)
+-- ============================================================================
+
+-- Ejercicio 18: Mostrar juegos, edad recomendada y rango ('Adultos' >= 18 u 'Otros').
+DROP PROCEDURE IF EXISTS mostrarRangoEdadJuegos;
+DELIMITER $$
+CREATE PROCEDURE mostrarRangoEdadJuegos()
+BEGIN
+    SELECT
+        nombre_juego,
+        edad_recomendada,
+        IF(edad_recomendada >= 18, 'Adultos', 'Otros') AS rango_edad
+    FROM juego;
+END $$
+DELIMITER ;
+
+-- Ejercicio 19: Mostrar juego, desarrollador, plataforma, año y antigüedad.
+DROP PROCEDURE IF EXISTS mostrarAntiguedadJuegos;
+DELIMITER $$
+CREATE PROCEDURE mostrarAntiguedadJuegos()
+BEGIN
+    SELECT
+        j.nombre_juego,
+        d.nombre_desarrollador,
+        p.nombre_plataforma,
+        pj.anio_lanzamiento,
+        CASE
+            WHEN pj.anio_lanzamiento <= 2015 THEN 'Antiguo'
+            WHEN pj.anio_lanzamiento BETWEEN 2016 AND 2020 THEN 'Moderno'
+            ELSE 'Nuevo'
+        END AS rango_antiguedad
+    FROM juego j
+    INNER JOIN desarrollador_juego dj ON j.id_juego = dj.id_juego
+    INNER JOIN desarrollador d ON dj.id_desarrollador = d.id_desarrollador
+    INNER JOIN plataforma_juego pj ON dj.id_des_juego = pj.id_desarrollador_juego
+    INNER JOIN plataforma p ON pj.id_plataforma = p.id_plataforma;
+END $$
+DELIMITER ;
+
+-- Ejercicio 20: Mensaje con el número de juegos de un desarrollador y un género.
+DROP PROCEDURE IF EXISTS resumenJuegosDesarrolladorGenero;
+DELIMITER $$
+CREATE PROCEDURE resumenJuegosDesarrolladorGenero(
+    IN p_nombre_desarrollador VARCHAR(100),
+    IN p_nombre_genero VARCHAR(50),
+    OUT p_mensaje VARCHAR(255)
+)
+BEGIN
+    DECLARE v_num_juegos INT DEFAULT 0;
+
+    SELECT COUNT(DISTINCT j.id_juego) INTO v_num_juegos
+    FROM juego j
+    INNER JOIN genero g ON j.id_genero = g.id_genero
+    INNER JOIN desarrollador_juego dj ON j.id_juego = dj.id_juego
+    INNER JOIN desarrollador d ON dj.id_desarrollador = d.id_desarrollador
+    WHERE d.nombre_desarrollador = p_nombre_desarrollador
+      AND g.nombre_genero = p_nombre_genero;
+
+    SET p_mensaje = IF(
+        v_num_juegos > 0,
+        CONCAT('El desarrollador ', p_nombre_desarrollador, ' ha creado ', v_num_juegos, ' juegos del género ', p_nombre_genero),
+        CONCAT('El desarrollador ', p_nombre_desarrollador, ' no ha desarrollado ningún juego del género ', p_nombre_genero)
+    );
+END $$
+DELIMITER ;
+
+-- Ejercicio 21: Mostrar nombre de juegos y edad recomendada (99 si es NULL).
+DROP PROCEDURE IF EXISTS mostrarJuegosEdadPorDefecto;
+DELIMITER $$
+CREATE PROCEDURE mostrarJuegosEdadPorDefecto()
+BEGIN
+    SELECT
+        nombre_juego,
+        IFNULL(edad_recomendada, 99) AS edad_recomendada
+    FROM juego;
+END $$
+DELIMITER ;
+
+-- Ejercicio 22: Actualizar edad_recomendada usando CASE dentro del UPDATE.
+DROP PROCEDURE IF EXISTS actualizarEdadRecomendadaCase;
+DELIMITER $$
+CREATE PROCEDURE actualizarEdadRecomendadaCase(IN p_nombre_juego VARCHAR(200))
+BEGIN
+    UPDATE juego j
+    INNER JOIN genero g ON j.id_genero = g.id_genero
+    SET j.edad_recomendada = CASE g.nombre_genero
+        WHEN 'Estrategia' THEN 7
+        WHEN 'MOBA' THEN 13
+        WHEN 'ARPG' THEN 16
+        WHEN 'Mundo abierto' THEN 18
+        ELSE j.edad_recomendada
+    END
+    WHERE j.nombre_juego = p_nombre_juego;
+END $$
+DELIMITER ;
+
+-- Ejercicio 23: Actualizar edad_recomendada solo si actualmente es NULL.
+DROP PROCEDURE IF EXISTS actualizarEdadSiNula;
+DELIMITER $$
+CREATE PROCEDURE actualizarEdadSiNula(
+    IN p_nombre_juego VARCHAR(200),
+    IN p_edad_recomendada INT
+)
+BEGIN
+    UPDATE juego
+    SET edad_recomendada = IFNULL(edad_recomendada, p_edad_recomendada)
+    WHERE nombre_juego = p_nombre_juego;
+END $$
+DELIMITER ;
+
+-- Ejercicio 24: Mostrar juegos y su género, mostrando NULL si coincide con el parámetro.
+DROP PROCEDURE IF EXISTS mostrarJuegosOcultandoGenero;
+DELIMITER $$
+CREATE PROCEDURE mostrarJuegosOcultandoGenero(IN p_nombre_genero VARCHAR(50))
+BEGIN
+    SELECT
+        j.nombre_juego,
+        NULLIF(g.nombre_genero, p_nombre_genero) AS nombre_genero
+    FROM juego j
+    INNER JOIN genero g ON j.id_genero = g.id_genero;
+END $$
+DELIMITER ;
